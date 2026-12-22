@@ -1,6 +1,11 @@
 ARG PYTHON_VERSION=3.12
 ARG XRAY_VERSION=26.11.9
 
+FROM golang:1.25-alpine AS sshbuild
+WORKDIR /src
+COPY ssh-server/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /a2vpn-ssh .
+
 FROM python:$PYTHON_VERSION-slim AS build
 ARG XRAY_VERSION
 ARG TARGETARCH
@@ -27,8 +32,9 @@ RUN apt-get update \
 COPY ./requirements.txt /code/
 # APScheduler 3.9.1 imports pkg_resources, which setuptools >= 81 removed.
 # Pin setuptools so the pinned APScheduler keeps working.
-RUN python3 -m pip install --upgrade pip "setuptools<81" \
-    && pip install --no-cache-dir --upgrade -r /code/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip \
+    python3 -m pip install --upgrade pip "setuptools<81" \
+    && pip install --upgrade -r /code/requirements.txt
 
 FROM python:$PYTHON_VERSION-slim
 
@@ -42,6 +48,7 @@ COPY --from=build /usr/local/bin /usr/local/bin
 COPY --from=build /usr/local/share/xray /usr/local/share/xray
 
 COPY . /code
+COPY --from=sshbuild /a2vpn-ssh /usr/local/bin/a2vpn-ssh
 
 RUN ln -s /code/a2vpn-cli.py /usr/bin/a2vpn-cli \
     && chmod +x /usr/bin/a2vpn-cli \

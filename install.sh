@@ -19,7 +19,8 @@ CERT_EMAIL=""
 ADMIN_USER=""
 ADMIN_PASS=""
 NON_INTERACTIVE=0
-BUILD_LOCAL=1
+BUILD_LOCAL=0
+PANEL_IMAGE="${A2VPN_IMAGE:-ghcr.io/elysya28/a2vpn-dashboard:latest}"
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -48,7 +49,8 @@ Opsi:
   --admin-user <user>     Username admin panel (wajib diisi saat install)
   --admin-pass <pass>     Password admin panel (Enter = acak otomatis 16 karakter)
   --src-dir <path>        Path folder source code repo A2vpn (default: folder script ini)
-  --build-local           Build Docker & Go lokal dari source repo (aktif secara default)
+  --build-local           Build Docker lokal dari source (default: pull image siap pakai)
+  --image <ref>           Image panel siap pakai (default: ghcr.io/elysya28/a2vpn-dashboard:latest)
   --non-interactive       Jalankan tanpa prompt interaktif
   -h, --help              Tampilkan bantuan ini
 EOF
@@ -63,6 +65,7 @@ while [[ $# -gt 0 ]]; do
     --admin-pass)      ADMIN_PASS="${2:-}"; shift 2 ;;
     --src-dir)         SRC_DIR="${2:-}"; shift 2 ;;
     --build-local)     BUILD_LOCAL=1; shift ;;
+    --image)           PANEL_IMAGE="${2:-}"; shift 2 ;;
     --non-interactive) NON_INTERACTIVE=1; shift ;;
     -h|--help)         usage; exit 0 ;;
     *) err "Argumen tidak dikenal: $1"; usage; exit 1 ;;
@@ -441,22 +444,49 @@ fi
 # ------------------------------------------------------------------------------
 # 7. Build a2vpn-panel image, a2vpn-ssh binary, helper & CLI from local repo
 # ------------------------------------------------------------------------------
-PANEL_IMAGE="a2vpn-panel:latest"
+# Mode cepat (default): pull image siap pakai dari registry, tanpa build
+# di VPS. Kalau pull gagal (offline/registry belum publish), otomatis
+# fallback ke build lokal seperti sebelumnya.
+if [[ "${BUILD_LOCAL}" -eq 0 ]]; then
+  info "Menarik image panel siap pakai ${PANEL_IMAGE}..."
+  if docker pull "${PANEL_IMAGE}"; then
+    ok "Image ${PANEL_IMAGE} berhasil di-pull."
+  else
+    warn "Pull image gagal, fallback ke build lokal..."
+    BUILD_LOCAL=1
+    PANEL_IMAGE="a2vpn-panel:latest"
+  fi
+fi
 
-info "Building Docker image ${PANEL_IMAGE} dari ${SRC_DIR}..."
-docker build -t "${PANEL_IMAGE}" "${SRC_DIR}"
-ok "Image lokal ${PANEL_IMAGE} selesai di-build."
+if [[ "${BUILD_LOCAL}" -eq 1 ]]; then
+  PANEL_IMAGE="a2vpn-panel:latest"
+  info "Building Docker image ${PANEL_IMAGE} dari ${SRC_DIR}..."
+  docker build -t "${PANEL_IMAGE}" "${SRC_DIR}"
+  ok "Image lokal ${PANEL_IMAGE} selesai di-build."
+fi
 
-info "Building binary Go a2vpn-ssh secara lokal (via Docker golang)..."
-docker run --rm \
-  -v "${SRC_DIR}/ssh-server:/src" \
-  -w /src \
-  golang:1.25-alpine \
-  sh -c "CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH} go build -trimpath -ldflags='-s -w' -o /tmp/a2vpn-ssh . && cat /tmp/a2vpn-ssh" \
-  > "${APP_DIR}/bin/a2vpn-ssh.tmp"
-install -m 0755 "${APP_DIR}/bin/a2vpn-ssh.tmp" "${APP_DIR}/bin/a2vpn-ssh"
-rm -f "${APP_DIR}/bin/a2vpn-ssh.tmp"
-ok "Binary a2vpn-ssh selesai di-build."
+# Binary a2vpn-ssh sudah termasuk di dalam image panel (/usr/local/bin),
+# jadi tidak perlu pull image golang dan compile di VPS lagi.
+info "Mengambil binary a2vpn-ssh dari image panel..."
+TMP_CONTAINER="$(docker create "${PANEL_IMAGE}")"
+if docker cp "${TMP_CONTAINER}:/usr/local/bin/a2vpn-ssh" "${APP_DIR}/bin/a2vpn-ssh.tmp"; then
+  docker rm -f "${TMP_CONTAINER}" >/dev/null
+  install -m 0755 "${APP_DIR}/bin/a2vpn-ssh.tmp" "${APP_DIR}/bin/a2vpn-ssh"
+  rm -f "${APP_DIR}/bin/a2vpn-ssh.tmp"
+  ok "Binary a2vpn-ssh siap."
+else
+  docker rm -f "${TMP_CONTAINER}" >/dev/null || true
+  warn "Binary tidak ada di image, compile lokal via Docker golang..."
+  docker run --rm \
+    -v "${SRC_DIR}/ssh-server:/src" \
+    -w /src \
+    golang:1.25-alpine \
+    sh -c "CGO_ENABLED=0 GOOS=linux GOARCH=${ARCH} go build -trimpath -ldflags='-s -w' -o /tmp/a2vpn-ssh . && cat /tmp/a2vpn-ssh" \
+    > "${APP_DIR}/bin/a2vpn-ssh.tmp"
+  install -m 0755 "${APP_DIR}/bin/a2vpn-ssh.tmp" "${APP_DIR}/bin/a2vpn-ssh"
+  rm -f "${APP_DIR}/bin/a2vpn-ssh.tmp"
+  ok "Binary a2vpn-ssh selesai di-build."
+fi
 
 install -m 0755 "${SRC_DIR}/nginx-helper/a2vpn_nginx_helper.py" "${APP_DIR}/nginx-helper/a2vpn_nginx_helper.py"
 install -m 0755 "${SRC_DIR}/scripts/a2vpn" /usr/local/bin/a2vpn
