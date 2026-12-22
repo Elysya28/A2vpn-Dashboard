@@ -6,52 +6,48 @@
 
 **VPN Panel for Xray (VMess · VLESS · Trojan) & SSH-WS over Port 80 / 443**
 
-
-## Installasi
+## Instalasi
 
 Supported OS: **Ubuntu 22.04 / 24.04** and **Debian 12+** (`amd64` & `arm64`).
 
-- LANGKAH-LANGKAH INSTALLASI:
+Syarat sebelum install:
+
+- Jalankan sebagai **root** di VPS baru
+- Domain panel sudah diarahkan (A record) ke IP VPS
+- Port **80** dan **443** terbuka
+
+Perintah install satu baris:
 
 ```bash
-apt-get update -qq && apt-get install -y -qq git tmux
-```
-```bash
-tmux new -s a2vpn
-```
-```bash
-git clone https://github.com/Elysya28/A2vpn-Dashboard.git /opt/a2vpn-src
-```
-```bash
-cd /opt/a2vpn-src && sudo bash install.sh
-```
-NOTE: Jika nanti koneksi SSH terputus di tengah proses, login lagi ke VPS lalu jalankan perintah di bawah untuk melanjutkan tampilan yang sedang berjalan
-
-```bash
-tmux attach -t a2vpn
+apt-get update && apt-get install -y git && git clone https://github.com/Elysya28/A2vpn-Dashboard.git && cd A2vpn-Dashboard && bash install.sh
 ```
 
-## NOTE : 
+Saat script berjalan, kamu akan diminta mengisi:
 
-- CEK STATUS 
+1. Domain Panel
+2. Domain SSH-WS (Enter = sama dengan domain panel)
+3. Email SSL Let's Encrypt (opsional, Enter untuk lewati)
+4. Username Admin Panel
+5. Password Admin (Enter = dibuatkan otomatis, ditampilkan di akhir instalasi)
+
+Setelah selesai, buka `https://domain-panel-kamu/dashboard/` dan login dengan akun admin yang dibuat.
+
+## Catatan
+
+- CEK STATUS
 
 ```bash
 sudo a2vpn status
 ```
-- UPDATE SCRIPT JIKA ADA PEMBAHARUSAN :
+
+- UPDATE JIKA ADA PEMBARUAN
+
 ```bash
-cd /opt/a2vpn-src && git pull && sudo a2vpn update
+cd ~/A2vpn-Dashboard && git pull && sudo a2vpn update
 ```
+
 - BACKUP DATABASE DAN CONFIG
+
 ```bash
 sudo a2vpn backup
 ```
-- MENGATUR ULANG AUTO BACKUP DAN BERAPA FILE BACKUP MAKSIMAL
-- jalankan di terminal vps
-```bash
-cat <<'EOF' >> /opt/a2vpn/.env
-BACKUP_AUTO=true
-BACKUP_RETENTION=7
-EOF
-```
-

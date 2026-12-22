@@ -178,37 +178,96 @@ resolve_src_dir() {
 
 cmd_update() {
   need_root update
-  local arch src_dir
+  local arch src_dir="" image="${A2VPN_IMAGE:-ghcr.io/elysya28/a2vpn-dashboard:latest}" build_local=0
   arch="$(detect_arch)"
-  src_dir="$(resolve_src_dir "${1:-}" || true)"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --image) image="${2:-}"; shift 2 ;;
+      --build-local) build_local=1; shift ;;
+      *) src_dir="$1"; shift ;;
+    esac
+  done
+  src_dir="$(resolve_src_dir "${src_dir}" || true)"
+  if [[ -n "${src_dir}" && -d "${src_dir}" ]]; then
+    src_dir="$(cd "${src_dir}" && pwd)"
+    printf '%s\n' "${src_dir}" > "${APP_DIR}/.src-dir"
+  else
+    src_dir=""
+  fi
+
+  info "Membuat backup otomatis sebelum update..."
+  cmd_backup || warn "Backup dilewati."
+
+  if [[ "${build_local}" -eq 0 ]]; then
+    info "Menarik image panel siap pakai ${image}..."
+    if docker pull "${image}"; then
+      ok "Image ${image} berhasil di-pull."
+      local tmp_container tmp_dir
+      tmp_container="$(docker create "${image}")"
+      tmp_dir="$(mktemp -d)"
+      # Binary SSH-WS dari image (tidak perlu compile Go di VPS)
+      if docker cp "${tmp_container}:/usr/local/bin/a2vpn-ssh" "${tmp_dir}/a2vpn-ssh"; then
+        systemctl stop a2vpn-ssh.service || true
+        install -m 0755 "${tmp_dir}/a2vpn-ssh" "${APP_DIR}/bin/a2vpn-ssh"
+        systemctl start a2vpn-ssh.service
+        ok "a2vpn-ssh diperbarui dari image."
+      else
+        warn "Binary a2vpn-ssh tidak ada di image, versi lama dipertahankan."
+      fi
+      # Helper Nginx & CLI: utamakan source lokal (hasil git pull), fallback dari image
+      if [[ -n "${src_dir}" && -f "${src_dir}/nginx-helper/a2vpn_nginx_helper.py" ]]; then
+        install -m 0755 "${src_dir}/nginx-helper/a2vpn_nginx_helper.py" "${APP_DIR}/nginx-helper/a2vpn_nginx_helper.py"
+        systemctl restart a2vpn-nginx-helper.service || true
+      elif docker cp "${tmp_container}:/code/nginx-helper/a2vpn_nginx_helper.py" "${tmp_dir}/helper.py" 2>/dev/null; then
+        install -m 0755 "${tmp_dir}/helper.py" "${APP_DIR}/nginx-helper/a2vpn_nginx_helper.py"
+        systemctl restart a2vpn-nginx-helper.service || true
+      fi
+      if [[ -n "${src_dir}" && -f "${src_dir}/scripts/a2vpn" ]]; then
+        install -m 0755 "${src_dir}/scripts/a2vpn" /usr/local/bin/a2vpn.new
+        mv /usr/local/bin/a2vpn.new /usr/local/bin/a2vpn
+      elif docker cp "${tmp_container}:/code/scripts/a2vpn" "${tmp_dir}/a2vpn" 2>/dev/null; then
+        install -m 0755 "${tmp_dir}/a2vpn" /usr/local/bin/a2vpn.new
+        mv /usr/local/bin/a2vpn.new /usr/local/bin/a2vpn
+      fi
+      docker rm -f "${tmp_container}" >/dev/null
+      rm -rf "${tmp_dir}"
+      # Pastikan compose memakai image yang baru di-pull
+      if [[ -f "${COMPOSE_FILE}" ]]; then
+        sed -i "s|^\(\s*image:\s*\).*|\1${image}|" "${COMPOSE_FILE}"
+      fi
+      info "Menjalankan ulang a2vpn-panel dengan image baru..."
+      compose up -d --force-recreate --remove-orphans
+      ok "Update A2vpn selesai!"
+      cmd_status
+      return 0
+    fi
+    warn "Pull ${image} gagal, fallback ke build lokal."
+    build_local=1
+  fi
 
   if [[ -z "${src_dir}" || ! -f "${src_dir}/Dockerfile" || ! -d "${src_dir}/ssh-server" ]]; then
     err "Folder source repo lokal tidak ditemukan (${src_dir:-kosong})."
     err "Jalankan: sudo a2vpn update /path/ke/folder-repo"
     exit 1
   fi
-  src_dir="$(cd "${src_dir}" && pwd)"
-  printf '%s\n' "${src_dir}" > "${APP_DIR}/.src-dir"
-
-  info "Membuat backup otomatis sebelum update..."
-  cmd_backup || warn "Backup dilewati."
 
   info "Building ulang image a2vpn-panel:latest dari ${src_dir}..."
   docker build -t a2vpn-panel:latest "${src_dir}"
   ok "Image a2vpn-panel:latest selesai di-build."
 
-  info "Building ulang binary a2vpn-ssh (${arch})..."
-  docker run --rm \
-    -v "${src_dir}/ssh-server:/src" \
-    -w /src \
-    golang:1.25-alpine \
-    sh -c "CGO_ENABLED=0 GOOS=linux GOARCH=${arch} go build -trimpath -ldflags='-s -w' -o /tmp/a2vpn-ssh . && cat /tmp/a2vpn-ssh" \
-    > "${APP_DIR}/bin/a2vpn-ssh.tmp"
-  systemctl stop a2vpn-ssh.service || true
-  install -m 0755 "${APP_DIR}/bin/a2vpn-ssh.tmp" "${APP_DIR}/bin/a2vpn-ssh"
-  rm -f "${APP_DIR}/bin/a2vpn-ssh.tmp"
-  systemctl start a2vpn-ssh.service
-  ok "a2vpn-ssh diperbarui."
+  info "Mengambil binary a2vpn-ssh (${arch}) dari image..."
+  local tmp_container2
+  tmp_container2="$(docker create a2vpn-panel:latest)"
+  if docker cp "${tmp_container2}:/usr/local/bin/a2vpn-ssh" "${APP_DIR}/bin/a2vpn-ssh.tmp"; then
+    systemctl stop a2vpn-ssh.service || true
+    install -m 0755 "${APP_DIR}/bin/a2vpn-ssh.tmp" "${APP_DIR}/bin/a2vpn-ssh"
+    rm -f "${APP_DIR}/bin/a2vpn-ssh.tmp"
+    systemctl start a2vpn-ssh.service
+    ok "a2vpn-ssh diperbarui."
+  else
+    warn "Binary a2vpn-ssh tidak ada di image, versi lama dipertahankan."
+  fi
+  docker rm -f "${tmp_container2}" >/dev/null
 
   info "Memperbarui helper Nginx & CLI a2vpn..."
   if [[ -f "${src_dir}/nginx-helper/a2vpn_nginx_helper.py" ]]; then
@@ -216,11 +275,15 @@ cmd_update() {
     systemctl restart a2vpn-nginx-helper.service || true
   fi
   if [[ -f "${src_dir}/scripts/a2vpn" ]]; then
-    install -m 0755 "${src_dir}/scripts/a2vpn" /usr/local/bin/a2vpn
+    install -m 0755 "${src_dir}/scripts/a2vpn" /usr/local/bin/a2vpn.new
+    mv /usr/local/bin/a2vpn.new /usr/local/bin/a2vpn
   fi
 
+  if [[ -f "${COMPOSE_FILE}" ]]; then
+    sed -i "s|^\(\s*image:\s*\).*|\1a2vpn-panel:latest|" "${COMPOSE_FILE}"
+  fi
   info "Menjalankan ulang a2vpn-panel..."
-  compose up -d --remove-orphans
+  compose up -d --force-recreate --remove-orphans
   ok "Update A2vpn selesai!"
   cmd_status
 }
@@ -337,7 +400,9 @@ Penggunaan:
   a2vpn logs [target]            Lihat log live (panel|ssh|helper|nginx)
   a2vpn tune                     Terapkan optimasi BBR, sysctl, ulimit & journald VPS
   a2vpn backup                   Buat backup arsip data /var/lib/a2vpn
-  a2vpn update [src_dir]         Rebuild & update panel, SSH & CLI dari source lokal
+  a2vpn update [src_dir]         Update cepat: pull image GHCR, perbarui panel, SSH & CLI
+  a2vpn update --build-local     Update cara lama: build image dari source lokal
+  a2vpn update --image <ref>     Update ke image/tag tertentu
   a2vpn cli <args...>            Jalankan a2vpn-cli di dalam container panel
   a2vpn uninstall                Hapus instalasi A2vpn dari VPS
 
