@@ -1,0 +1,15 @@
+services:
+  a2vpn-panel:
+    image: ${A2VPN_IMAGE:-anjayaheli/a2vpn-dashboard:latest}
+    container_name: a2vpn-panel
+    restart: always
+    env_file: /opt/a2vpn/.env
+    network_mode: host
+    volumes:
+      - /var/lib/a2vpn:/var/lib/a2vpn
+      - /etc/os-release:/host/etc/os-release:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

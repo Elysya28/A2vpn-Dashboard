@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="google" content="notranslate" />
+  <title>{{ user.username }} — A2vpn Subscription</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0D111A;
+      --surface: #151B28;
+      --surface-inset: #0E131E;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --primary: #5865F2;
+      --primary-hover: #4752C4;
+      --primary-soft: rgba(88, 101, 242, 0.15);
+      --green: #22C55E;
+      --green-soft: rgba(34, 197, 94, 0.15);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.15);
+      --red: #EF4444;
+      --red-soft: rgba(239, 68, 68, 0.15);
+      --slate-soft: rgba(148, 163, 184, 0.15);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    [data-theme="light"] {
+      --bg: #F4F6FB;
+      --surface: #FFFFFF;
+      --surface-inset: #F8FAFC;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+      --primary-soft: rgba(88, 101, 242, 0.10);
+      --green-soft: rgba(34, 197, 94, 0.12);
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red-soft: rgba(239, 68, 68, 0.12);
+      --slate-soft: rgba(100, 116, 139, 0.12);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 32px 24px 56px;
+      }
+    }
+
+    /* Top Nav */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, #5865F2, #3A46C8);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(88, 101, 242, 0.35);
+    }
+
+    .brand-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      transition: background-color 180ms ease, border-color 180ms ease, transform 150ms ease, color 180ms ease;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+      color: #FFFFFF;
+    }
+
+    .btn-icon {
+      width: 40px;
+      padding: 0;
+    }
+
+    .btn-success {
+      background: var(--green) !important;
+      border-color: var(--green) !important;
+      color: #052E16 !important;
+    }
+
+    .btn svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 24px;
+      }
+    }
+
+    /* Overview Header */
+    .user-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+
+    .user-name-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .user-name {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 0;
+      word-break: break-word;
+    }
+
+    /* Status Pill */
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-transform: capitalize;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+    }
+
+    .status-active { background: var(--green-soft); color: var(--green); }
+    .status-active .status-dot { background: var(--green); box-shadow: 0 0 0 3px rgba(34,197,94,0.28); }
+    .status-limited { background: var(--red-soft); color: var(--red); }
+    .status-limited .status-dot { background: var(--red); }
+    .status-expired { background: var(--amber-soft); color: var(--amber); }
+    .status-expired .status-dot { background: var(--amber); }
+    .status-disabled, .status-on_hold { background: var(--slate-soft); color: var(--text-secondary); }
+    .status-disabled .status-dot, .status-on_hold .status-dot { background: var(--text-secondary); }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (min-width: 600px) {
+      .stats-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .stat-box {
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 18px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Progress Bar */
+    .progress-wrap {
+      margin-top: 4px;
+    }
+
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--green);
+      transition: width 300ms ease;
+    }
+
+    /* Section Header */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 28px 0 14px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: #818CF8;
+    }
+
+    /* Config Item Card */
+    .configs-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .config-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      transition: border-color 180ms ease;
+    }
+
+    @media (min-width: 640px) {
+      .config-card {
+        padding: 22px;
+      }
+    }
+
+    .config-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    .config-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .config-title-group {
+      min-width: 0;
+    }
+
+    .config-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .config-remark {
+      display: inline-flex;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      background: var(--primary-soft);
+      border: 1.5px solid rgba(88, 101, 242, 0.42);
+      border-radius: 8px;
+      padding: 4px 11px;
+      margin-top: 2px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .tag-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .tag-proto { background: var(--primary-soft); color: #818CF8; }
+    .tag-tls { background: var(--green-soft); color: var(--green); }
+    .tag-ntls { background: var(--amber-soft); color: var(--amber); }
+    .tag-port { background: var(--slate-soft); color: var(--text-secondary); }
+
+    /* Generous, spacious Config Box for Xray & SSH */
+    .config-box {
+      width: 100%;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--text);
+      margin-bottom: 14px;
+      transition: border-color 150ms ease;
+    }
+
+    .config-box:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .config-textarea {
+      resize: vertical;
+      min-height: 108px;
+      word-break: break-all;
+      display: block;
+    }
+
+    .config-ssh-pre {
+      margin: 0 0 14px;
+      min-height: 220px;
+      max-height: 520px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .payload-meta-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .payload-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    .payload-meta-pill strong {
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .config-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .config-actions .btn {
+      flex: 1 1 140px;
+    }
+
+    @media (min-width: 520px) {
+      .config-actions .btn {
+        flex: 0 0 auto;
+      }
+    }
+
+    /* Inactive alert */
+    .inactive-box {
+      text-align: center;
+      padding: 32px 20px;
+      color: var(--text-secondary);
+    }
+
+    /* QR Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 8, 15, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 360px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .modal-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin: 0;
+      text-align: left;
+    }
+
+    .qr-frame {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #FFFFFF;
+      padding: 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+
+    .qr-note {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .footer {
+      text-align: center;
+      margin-top: 32px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition: none !important;
+        animation: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Brand Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 854.156367 941.367186" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(-86.271306,981.500000) scale(0.100000,-0.100000)" fill="currentColor" stroke="none">
+              <path d="M5030 9634 c0 -165 10 -364 26 -486 l6 -47 -149 60 c-645 261 -1185 382 -1703 382 -530 0 -963 -104 -1771 -423 -317 -126 -593 -245 -576 -248 9 -2 85 4 169 12 2129 217 3830 -198 5044 -1230 376 -320 750 -796 929 -1181 l33 -72 -91 46 c-51 25 -119 64 -151 86 -39 26 -63 37 -71 31 -143 -107 -314 -158 -530 -159 -176 0 -226 12 -320 80 -172 124 -225 229 -225 444 0 161 54 306 179 478 l59 82 -111 97 c-823 712 -2184 1099 -3111 884 -668 -156 -1298 -663 -1666 -1342 l-42 -78 179 0 c146 0 428 -21 440 -33 1 -2 -19 -37 -46 -78 -245 -374 -399 -829 -477 -1410 -28 -210 -44 -764 -27 -932 l8 -78 60 77 c57 73 301 316 336 335 14 7 18 -3 28 -82 80 -624 384 -1222 999 -1965 114 -138 395 -454 399 -450 2 2 -3 30 -12 62 -22 81 -31 308 -16 430 12 94 82 388 115 483 l16 43 -178 182 c-365 374 -607 697 -772 1030 -293 594 -312 1122 -62 1721 33 79 75 160 68 130 -121 -502 -101 -1099 51 -1485 174 -443 447 -761 1043 -1215 496 -378 749 -658 942 -1042 120 -236 156 -364 165 -580 17 -397 -101 -643 -400 -838 -123 -80 -208 -117 -496 -215 l-254 -87 77 -48 c174 -108 309 -140 596 -140 216 0 305 11 495 60 49 13 92 21 95 19 8 -8 -29 -136 -55 -189 -53 -109 -173 -238 -272 -294 -27 -14 -17 -18 97 -36 142 -22 586 -31 802 -16 1485 105 2523 627 2757 1386 163 527 -79 1328 -603 1995 -474 603 -1349 1210 -2135 1481 -109 37 -101 39 -139 -36 -44 -84 -180 -288 -260 -390 -126 -160 -337 -404 -350 -404 -22 -1 -176 161 -227 239 -151 231 -292 593 -389 998 -19 79 -36 145 -38 147 -4 5 -459 60 -743 90 -318 34 -288 25 -283 90 6 70 57 173 144 290 74 98 380 410 511 519 l81 68 -184 209 c-101 115 -184 212 -184 214 0 3 209 5 465 5 l465 0 0 -70 0 -70 -117 0 c-65 0 -168 -3 -230 -7 l-111 -6 19 -44 c18 -42 84 -156 114 -198 13 -19 10 -24 -56 -75 -138 -108 -310 -326 -451 -571 l-55 -96 331 -46 c182 -26 372 -52 421 -57 146 -17 135 -9 118 -82 -22 -92 -13 -300 17 -393 44 -138 121 -269 307 -522 l104 -142 56 67 c136 163 356 370 488 459 316 212 631 307 1020 306 496 0 815 -157 1086 -533 93 -129 123 -180 284 -490 70 -135 142 -270 161 -301 l35 -56 92 35 c324 122 810 170 918 90 50 -37 117 -149 254 -425 l130 -262 87 75 c409 349 625 865 588 1405 -27 409 -172 859 -396 1230 l-68 113 -16 -50 c-65 -190 -233 -330 -466 -389 -118 -30 -309 -53 -330 -40 -12 9 -233 354 -1112 1738 -254 401 -291 454 -296 430 -3 -15 -8 -86 -12 -158 -4 -71 -9 -150 -13 -174 l-6 -43 -800 897 c-440 494 -812 912 -827 929 l-27 31 -1 -181z m3900 -3976 c0 -319 -23 -462 -58 -365 -38 105 -194 331 -345 499 l-88 98 246 0 245 0 0 -232z"/>
+            </g>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">A2vpn</div>
+          <div class="brand-sub">Subscription Portal</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-primary" id="copySubBtn" onclick="copyText(window.location.href, this, 'Copy Sub URL')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Copy Sub URL</span>
+        </button>
+        <button type="button" class="btn btn-icon" id="subQrBtn" aria-label="Subscription QR Code" title="Subscription QR Code">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/><path d="M14 20h1"/></svg>
+        </button>
+        <button type="button" class="btn btn-icon" id="themeToggle" aria-label="Toggle Dark/Light Theme" title="Toggle Theme">
+          <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- User Summary Card -->
+    <section class="card" aria-label="Account Overview">
+      <div class="user-head">
+        <div>
+          <div class="user-name-label">Account</div>
+          <h1 class="user-name">{{ user.username }}</h1>
+        </div>
+        <span class="status-pill status-{{ user.status.value }}">
+          <span class="status-dot" aria-hidden="true"></span>
+          {{ user.status.value.replace('_', ' ') }}
+        </span>
+      </div>
+
+      {% set used_bytes = user.used_traffic or 0 %}
+      {% set limit_bytes = user.data_limit or 0 %}
+      {% set usage_pct = ((used_bytes / limit_bytes) * 100) if limit_bytes > 0 else 0 %}
+      {% set clamped_pct = 100 if usage_pct > 100 else usage_pct %}
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Data Used</div>
+          <div class="stat-value">{{ used_bytes | bytesformat }}</div>
+          <div class="stat-sub">
+            {% if user.data_limit_reset_strategy and user.data_limit_reset_strategy.value != 'no_reset' %}
+              Resets {{ user.data_limit_reset_strategy.value }}
+            {% else %}
+              Total usage
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Data Limit</div>
+          <div class="stat-value">{% if not limit_bytes %}Unlimited{% else %}{{ limit_bytes | bytesformat }}{% endif %}</div>
+          <div class="stat-sub">
+            {% if limit_bytes > 0 %}
+              {% set rem_bytes = (limit_bytes - used_bytes) if (limit_bytes - used_bytes) > 0 else 0 %}
+              {{ rem_bytes | bytesformat }} remaining
+            {% else %}
+              No quota cap
+            {% endif %}
+          </div>
+        </div>
+
+        <div class="stat-box">
+          <div class="stat-label">Expiration</div>
+          {% if not user.expire %}
+            <div class="stat-value">Unlimited</div>
+            <div class="stat-sub">Never expires</div>
+          {% else %}
+            {% set current_timestamp = now().timestamp() %}
+            {% set remaining_days = ((user.expire - current_timestamp) // (24 * 3600)) | int %}
+            <div class="stat-value">
+              {% if remaining_days > 0 %}{{ remaining_days }} days left{% elif remaining_days == 0 %}Today{% else %}Expired{% endif %}
+            </div>
+            <div class="stat-sub">{{ user.expire | datetime }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      {% if limit_bytes > 0 %}
+      <div class="progress-wrap">
+        <div class="progress-meta">
+          <span>Quota Usage</span>
+          <strong>{{ "%.1f" | format(usage_pct) }}%</strong>
+        </div>
+        <div class="progress-track">
+          <div
+            class="progress-fill"
+            style="width: {{ '%.1f' | format(clamped_pct) }}%; background: {% if usage_pct >= 90 %}var(--red){% elif usage_pct >= 70 %}var(--amber){% else %}var(--green){% endif %};"
+          ></div>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Configs Section -->
+    {% if user.status.value == 'active' %}
+      <div class="section-head">
+        <h2 class="section-title">
+          Connection Configs
+          <span class="count-badge" id="configsCount">{{ user.links | length }}</span>
+        </h2>
+      </div>
+
+      <div class="configs-list" id="configsContainer"></div>
+      <script id="sub-links-data" type="application/json">{{ user.links | tojson }}</script>
+      <script id="sub-ssh-payloads-data" type="application/json">{{ (ssh_payloads or []) | tojson }}</script>
+    {% else %}
+      <div class="card inactive-box">
+        <strong>Account is currently {{ user.status.value.replace('_', ' ') }}.</strong>
+        <p style="margin: 6px 0 0; font-size: 13px;">Connection configs are hidden while this account is not active.</p>
+      </div>
+    {% endif %}
+
+    <footer class="footer">
+      A2vpn Subscription Portal &bull; Compatible with v2rayNG, Hiddify, OpenClash, Nekobox &amp; HTTP Custom
+    </footer>
+  </div>
+
+  <!-- QR Code Modal -->
+  <div class="modal-backdrop" id="qrModal" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 class="modal-title" id="qrModalTitle">QR Code</h3>
+        <button type="button" class="btn btn-icon" style="min-height:34px;width:34px;" onclick="closeQrModal()" aria-label="Close QR Code">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="qr-frame">
+        <div id="qrCodeContainer"></div>
+      </div>
+      <p class="qr-note" id="qrModalSubtitle">Scan with your VPN client app</p>
+    </div>
+  </div>
+
+  <script>
+    // Theme persistence
+    (function () {
+      const saved = localStorage.getItem('a2vpn-sub-theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', saved);
+      document.getElementById('themeToggle').addEventListener('click', function () {
+        const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+        const next = cur === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        localStorage.setItem('a2vpn-sub-theme', next);
+      });
+    })();
+
+    const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    const QR_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4v4h-4z"/></svg>';
+
+    function copyText(text, btn, defaultLabel) {
+      const done = () => {
+        btn.classList.add('btn-success');
+        btn.innerHTML = CHECK_ICON + '<span>Copied!</span>';
+        setTimeout(() => {
+          btn.classList.remove('btn-success');
+          btn.innerHTML = COPY_ICON + '<span>' + defaultLabel + '</span>';
+        }, 1600);
+      };
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      cb();
+    }
+
+    function openQrModal(text, title, subtitle) {
+      const modal = document.getElementById('qrModal');
+      const container = document.getElementById('qrCodeContainer');
+      document.getElementById('qrModalTitle').textContent = title || 'QR Code';
+      document.getElementById('qrModalSubtitle').textContent = subtitle || 'Scan with your VPN client app';
+      container.innerHTML = '';
+      new QRCode(container, {
+        text: text,
+        width: 236,
+        height: 236,
+        colorDark: '#0F172A',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.M
+      });
+      modal.classList.add('open');
+    }
+
+    function closeQrModal() {
+      document.getElementById('qrModal').classList.remove('open');
+    }
+
+    document.getElementById('qrModal').addEventListener('click', function (e) {
+      if (e.target === this) closeQrModal();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeQrModal();
+    });
+    document.getElementById('subQrBtn').addEventListener('click', function () {
+      openQrModal(window.location.href, 'Subscription URL', 'Import into v2rayNG, Hiddify, or Shadowrocket');
+    });
+
+    function decodeBase64Utf8(str) {
+      const padded = str.replace(/-/g, '+').replace(/_/g, '/');
+      const bin = atob(padded);
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    function parseConfigItem(raw) {
+      const trimmed = (raw || '').trim();
+
+      // 1. Multi-line SSH autoscript block
+      if (trimmed.includes('\n') || (!/^[a-z0-9+.-]+:\/\//i.test(trimmed))) {
+        return {
+          isSshBlock: true,
+          title: 'SSH / SSH-WS Account',
+          remark: 'WebSocket (Port 80 / 443) & Direct SSH (Port 143)',
+          proto: 'SSH',
+          net: 'WS / Direct',
+          tls: 'TLS & NTLS',
+          isTls: true,
+          port: '80 / 443 / 143',
+          raw: trimmed
+        };
+      }
+
+      // 2. VMess (base64 JSON)
+      if (trimmed.toLowerCase().startsWith('vmess://')) {
+        try {
+          const obj = JSON.parse(decodeBase64Utf8(trimmed.slice(8)));
+          const port = String(obj.port || '');
+          const net = String(obj.net || 'ws').toUpperCase();
+          const isTls = String(obj.tls || '').toLowerCase() === 'tls' || port === '443';
+          const secLabel = isTls ? 'TLS' : 'NTLS';
+          const title = `VMess ${net} ${secLabel}` + (port ? ` — Port ${port}` : '');
+          return {
+            isSshBlock: false,
+            title,
+            remark: obj.ps || obj.add || '',
+            proto: 'VMess',
+            net,
+            tls: secLabel,
+            isTls,
+            port,
+            raw: trimmed
+          };
+        } catch (e) {}
+      }
+
+      // 3. VLESS / Trojan / Shadowsocks / SSH URL
+      try {
+        const u = new URL(trimmed);
+        const scheme = u.protocol.replace(':', '').toLowerCase();
+        const protoMap = { vless: 'VLESS', trojan: 'Trojan', ss: 'Shadowsocks', ssh: 'SSH' };
+        const proto = protoMap[scheme] || scheme.toUpperCase();
+        const port = u.port || (scheme === 'trojan' ? '443' : '');
+        const net = (u.searchParams.get('type') || 'ws').toUpperCase();
+        const secParam = (u.searchParams.get('security') || '').toLowerCase();
+        const isTls = secParam === 'tls' || secParam === 'reality' || (scheme === 'trojan' && secParam !== 'none') || port === '443';
+        const secLabel = secParam === 'reality' ? 'Reality' : (isTls ? 'TLS' : 'NTLS');
+        const remark = u.hash ? decodeURIComponent(u.hash.slice(1)) : u.hostname;
+        const title = `${proto} ${net} ${secLabel}` + (port ? ` — Port ${port}` : '');
+        return {
+          isSshBlock: false,
+          title,
+          remark,
+          proto,
+          net,
+          tls: secLabel,
+          isTls,
+          port,
+          raw: trimmed
+        };
+      } catch (e) {
+        return {
+          isSshBlock: false,
+          title: 'VPN Config',
+          remark: '',
+          proto: 'VPN',
+          net: '',
+          tls: '',
+          isTls: true,
+          port: '',
+          raw: trimmed
+        };
+      }
+    }
+
+    (function renderConfigs() {
+      const dataEl = document.getElementById('sub-links-data');
+      const container = document.getElementById('configsContainer');
+      if (!dataEl || !container) return;
+
+      let links = [];
+      try {
+        links = JSON.parse(dataEl.textContent || '[]');
+      } catch (e) {
+        links = [];
+      }
+
+      if (!links.length) {
+        container.innerHTML = '<div class="card inactive-box">No connection configs available.</div>';
+        return;
+      }
+
+      links.forEach((raw) => {
+        const info = parseConfigItem(raw);
+        const card = document.createElement('article');
+        card.className = 'config-card';
+
+        const top = document.createElement('div');
+        top.className = 'config-top';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'config-title-group';
+
+        const h3 = document.createElement('h3');
+        h3.className = 'config-title';
+        h3.textContent = info.title;
+        titleWrap.appendChild(h3);
+
+        if (info.remark) {
+          const rem = document.createElement('div');
+          rem.className = 'config-remark';
+          rem.textContent = info.remark;
+          titleWrap.appendChild(rem);
+        }
+
+        const tags = document.createElement('div');
+        tags.className = 'tag-row';
+        if (info.proto) {
+          const t = document.createElement('span');
+          t.className = 'tag tag-proto';
+          t.textContent = info.proto + (info.net ? ' · ' + info.net : '');
+          tags.appendChild(t);
+        }
+        if (info.tls) {
+          const t = document.createElement('span');
+          t.className = 'tag ' + (info.isTls ? 'tag-tls' : 'tag-ntls');
+          t.textContent = info.tls;
+          tags.appendChild(t);
+        }
+        if (info.port) {
+          const t = document.createElement('span');
+          t.className = 'tag tag-port';
+          t.textContent = 'Port ' + info.port;
+          tags.appendChild(t);
+        }
+
+        top.appendChild(titleWrap);
+        top.appendChild(tags);
+        card.appendChild(top);
+
+        if (info.isSshBlock) {
+          const pre = document.createElement('pre');
+          pre.className = 'config-box config-ssh-pre';
+          pre.textContent = info.raw;
+          card.appendChild(pre);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.className = 'config-box config-textarea';
+          ta.readOnly = true;
+          ta.value = info.raw;
+          ta.addEventListener('click', function () { this.select(); });
+          card.appendChild(ta);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'config-actions';
+
+        const copyLabel = info.isSshBlock ? 'Copy Account Info' : 'Copy Config';
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-primary';
+        copyBtn.innerHTML = COPY_ICON + '<span>' + copyLabel + '</span>';
+        copyBtn.addEventListener('click', function () {
+          copyText(info.raw, copyBtn, copyLabel);
+        });
+        actions.appendChild(copyBtn);
+
+        if (!info.isSshBlock || info.raw.length <= 900) {
+          const qrBtn = document.createElement('button');
+          qrBtn.type = 'button';
+          qrBtn.className = 'btn';
+          qrBtn.innerHTML = QR_ICON + '<span>QR Code</span>';
+          qrBtn.addEventListener('click', function () {
+            openQrModal(info.raw, info.title, info.remark || 'Scan with your VPN client app');
+          });
+          actions.appendChild(qrBtn);
+        }
+
+        card.appendChild(actions);
+        container.appendChild(card);
+      });
+
+      // Render custom SSH Payload Preset cards (Option 1: separate card per preset)
+      const payloadsEl = document.getElementById('sub-ssh-payloads-data');
+      let sshPayloads = [];
+      try {
+        sshPayloads = payloadsEl ? JSON.parse(payloadsEl.textContent || '[]') : [];
+      } catch (e) {
+        sshPayloads = [];
+      }
+
+      const countEl = document.getElementById('configsCount');
+      if (countEl) {
+        countEl.textContent = String(links.length + sshPayloads.length);
+      }
+
+      sshPayloads.forEach((preset) => {
+        const card = document.createElement('article');
+        card.className = 'config-card';
+
+        const top = document.createElement('div');
+        top.className = 'config-top';
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'config-title-group';
+
+        const modeText = preset.mode || 'WS TLS';
+        const portText = preset.port ? ' — Port ' + preset.port : '';
+        const h3 = document.createElement('h3');
+        h3.className = 'config-title';
+        h3.textContent = 'SSH Payload ' + modeText + portText;
+        titleWrap.appendChild(h3);
+
+        if (preset.name) {
+          const rem = document.createElement('div');
+          rem.className = 'config-remark';
+          rem.textContent = preset.name;
+          titleWrap.appendChild(rem);
+        }
+
+        const tags = document.createElement('div');
+        tags.className = 'tag-row';
+        const isTls = /tls|ssl/i.test(modeText) && !/ntls/i.test(modeText);
+
+        const t1 = document.createElement('span');
+        t1.className = 'tag tag-proto';
+        t1.textContent = 'SSH · Payload';
+        tags.appendChild(t1);
+
+        const t2 = document.createElement('span');
+        t2.className = 'tag ' + (isTls ? 'tag-tls' : 'tag-ntls');
+        t2.textContent = modeText;
+        tags.appendChild(t2);
+
+        if (preset.port) {
+          const t3 = document.createElement('span');
+          t3.className = 'tag tag-port';
+          t3.textContent = 'Port ' + preset.port;
+          tags.appendChild(t3);
+        }
+
+        top.appendChild(titleWrap);
+        top.appendChild(tags);
+        card.appendChild(top);
+
+        if (preset.bug_host || preset.proxy || preset.sni) {
+          const metaRow = document.createElement('div');
+          metaRow.className = 'payload-meta-row';
+          if (preset.bug_host) {
+            const pill = document.createElement('span');
+            pill.className = 'payload-meta-pill';
+            pill.innerHTML = '<strong>Bug / Server</strong> ' + preset.bug_host.replace(/</g, '&lt;');
+            metaRow.appendChild(pill);
+          }
+          if (preset.proxy) {
+            const pill = document.createElement('span');
+            pill.className = 'payload-meta-pill';
+            pill.innerHTML = '<strong>Proxy</strong> ' + preset.proxy.replace(/</g, '&lt;');
+            metaRow.appendChild(pill);
+          }
+          if (preset.sni) {
+            const pill = document.createElement('span');
+            pill.className = 'payload-meta-pill';
+            pill.innerHTML = '<strong>SNI</strong> ' + preset.sni.replace(/</g, '&lt;');
+            metaRow.appendChild(pill);
+          }
+          card.appendChild(metaRow);
+        }
+
+        const ta = document.createElement('textarea');
+        ta.className = 'config-box config-textarea';
+        ta.readOnly = true;
+        ta.value = preset.payload || '';
+        ta.addEventListener('click', function () { this.select(); });
+        card.appendChild(ta);
+
+        const actions = document.createElement('div');
+        actions.className = 'config-actions';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn btn-primary';
+        copyBtn.innerHTML = COPY_ICON + '<span>Copy Payload</span>';
+        copyBtn.addEventListener('click', function () {
+          copyText(preset.payload || '', copyBtn, 'Copy Payload');
+        });
+        actions.appendChild(copyBtn);
+
+        if (preset.bug_host) {
+          const copyBugBtn = document.createElement('button');
+          copyBugBtn.type = 'button';
+          copyBugBtn.className = 'btn';
+          copyBugBtn.innerHTML = COPY_ICON + '<span>Copy Bug</span>';
+          copyBugBtn.addEventListener('click', function () {
+            copyText(preset.bug_host, copyBugBtn, 'Copy Bug');
+          });
+          actions.appendChild(copyBugBtn);
+        }
+
+        if (preset.proxy) {
+          const copyProxyBtn = document.createElement('button');
+          copyProxyBtn.type = 'button';
+          copyProxyBtn.className = 'btn';
+          copyProxyBtn.innerHTML = COPY_ICON + '<span>Copy Proxy</span>';
+          copyProxyBtn.addEventListener('click', function () {
+            copyText(preset.proxy, copyProxyBtn, 'Copy Proxy');
+          });
+          actions.appendChild(copyProxyBtn);
+        }
+
+        if (preset.sni) {
+          const copySniBtn = document.createElement('button');
+          copySniBtn.type = 'button';
+          copySniBtn.className = 'btn';
+          copySniBtn.innerHTML = COPY_ICON + '<span>Copy SNI</span>';
+          copySniBtn.addEventListener('click', function () {
+            copyText(preset.sni, copySniBtn, 'Copy SNI');
+          });
+          actions.appendChild(copySniBtn);
+        }
+
+        card.appendChild(actions);
+        container.appendChild(card);
+      });
+    })();
+  </script>
+</body>
+</html>

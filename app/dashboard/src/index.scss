@@ -1,0 +1,168 @@
+.bg-blue-animate {
+  animation: blur-animate 200ms ease-in;
+  backdrop-filter: blur(10px);
+}
+
+@keyframes blur-animate {
+  from {
+    backdrop-filter: blur(1px);
+  }
+  to {
+    backdrop-filter: blur(10px);
+  }
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.slick-prev {
+  left: -40px;
+}
+
+.slick-next {
+  right: -40px;
+}
+
+.slick-prev,
+.slick-next {
+  z-index: 100;
+}
+
+.chakra-popover__popper {
+  z-index: 9999 !important;
+}
+
+.inbound-item .chakra-checkbox__label {
+  max-width: 100%;
+  width: 100%;
+}
+
+// Datepicker overrides
+.react-datepicker__navigation.react-datepicker__navigation--previous,
+.react-datepicker__navigation.react-datepicker__navigation--next {
+  padding-top: 6px;
+}
+
+.react-datepicker {
+  background-color: #ffffff !important;
+  border: 1px solid #d5dae6;
+  border-radius: 10px !important;
+  position: relative;
+}
+
+.chakra-ui-dark .react-datepicker {
+  background-color: #1b1f2a !important;
+  border: 1px solid #32384A;
+  border-radius: 10px !important;
+  position: relative;
+}
+
+.react-datepicker__header {
+  text-align: center;
+  background-color: unset;
+  position: relative;
+  border-bottom: 1px solid #d5dae6;
+}
+
+.chakra-ui-dark .react-datepicker__header {
+  border-bottom: 1px solid #32384A;
+}
+
+.react-datepicker__current-month,
+.react-datepicker__day-name,
+.react-datepicker__day {
+  color: var(--chakra-colors-chakra-body-text) !important;
+}
+
+.chakra-ui-dark .react-datepicker__current-month,
+.chakra-ui-dark .react-datepicker__day-name,
+.chakra-ui-dark .react-datepicker__day {
+  color: #dfe2f1 !important;
+}
+
+.react-datepicker__day:hover {
+  border-radius: 0.35rem;
+  background-color: #5865f2 !important;
+  color: #ffffff !important;
+}
+
+.react-datepicker__day--disabled {
+  color: #8f8fa0 !important;
+}
+
+.react-datepicker__day--disabled:hover {
+  background-color: transparent !important;
+  color: #8f8fa0 !important;
+}
+
+.react-datepicker__day--keyboard-selected,
+.react-datepicker__day--selected,
+.react-datepicker__day--in-selecting-range,
+.react-datepicker__day--in-range {
+  border-radius: 0.35rem;
+  background-color: #5865f2 !important;
+  color: #ffffff !important;
+}
+
+.react-datepicker__day--outside-month {
+  visibility: hidden;
+}
+
+.datepicker-panel .react-datepicker {
+  background-color: unset;
+  border: unset;
+  border-radius: unset;
+  display: inline-block;
+  position: relative;
+}
+
+.circle {
+  width: 9px;
+  height: 9px;
+  min-width: 9px;
+  min-height: 9px;
+  border-radius: 9999px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.pulse.green {
+  animation: green-pulse-animation 2s infinite;
+}
+
+@keyframes green-pulse-animation {
+  0% {
+    box-shadow: 0 0 0 0px rgba(34, 197, 94, 0.7);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0px rgba(34, 197, 94, 0);
+  }
+}
+
+// Keep native <select> dropdowns dark-themed in dark mode across Windows/Linux browsers
+.chakra-ui-dark select {
+  color-scheme: dark;
+}
+
+.chakra-ui-dark select option,
+.chakra-ui-dark select optgroup {
+  background-color: #1b1f2a;
+  color: #dfe2f1;
+}

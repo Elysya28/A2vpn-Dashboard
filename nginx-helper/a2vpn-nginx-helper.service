@@ -1,0 +1,19 @@
+[Unit]
+Description=A2vpn Domain Manager Nginx/Certbot helper
+After=network.target nginx.service
+Wants=nginx.service
+
+[Service]
+Type=simple
+User=root
+EnvironmentFile=/opt/a2vpn/.env.nginx-helper
+ExecStart=/usr/bin/python3 /opt/a2vpn/nginx-helper/a2vpn_nginx_helper.py
+Restart=on-failure
+RestartSec=3
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/etc/nginx /etc/letsencrypt /var/lib/a2vpn/certs /var/lib/a2vpn/nginx-helper /var/www/certbot /var/log/letsencrypt
+
+[Install]
+WantedBy=multi-user.target

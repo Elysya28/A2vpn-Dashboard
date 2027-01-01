@@ -1,0 +1,707 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+APP_DIR="/opt/a2vpn"
+DATA_DIR="/var/lib/a2vpn"
+COMPOSE_FILE="${APP_DIR}/docker-compose.yml"
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+BOLD='\033[1m'
+NC='\033[0m'
+
+info()  { echo -e "${BLUE}[a2vpn]${NC} $*"; }
+ok()    { echo -e "${GREEN}[a2vpn]${NC} $*"; }
+warn()  { echo -e "${YELLOW}[a2vpn]${NC} $*"; }
+err()   { echo -e "${RED}[a2vpn]${NC} $*" >&2; }
+
+need_root() {
+  if [[ "${EUID}" -ne 0 ]]; then
+    err "Jalankan sebagai root (sudo a2vpn $*)"
+    exit 1
+  fi
+}
+
+compose() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose -f "${COMPOSE_FILE}" "$@"
+  elif command -v docker-compose >/dev/null 2>&1; then
+    docker-compose -f "${COMPOSE_FILE}" "$@"
+  else
+    err "Docker Compose tidak ditemukan."
+    exit 1
+  fi
+}
+
+detect_arch() {
+  case "$(uname -m)" in
+    x86_64|amd64) echo "amd64" ;;
+    aarch64|arm64) echo "arm64" ;;
+    *) err "Arsitektur tidak didukung: $(uname -m)"; exit 1 ;;
+  esac
+}
+
+svc_badge() {
+  local name="$1"
+  if systemctl is-active --quiet "${name}" 2>/dev/null; then
+    echo -e "${GREEN}ONLINE${NC}"
+  else
+    echo -e "${RED}OFFLINE${NC}"
+  fi
+}
+
+cmd_status() {
+  local panel_state="${RED}OFFLINE${NC}"
+  if docker ps --filter "name=^a2vpn-panel$" --filter "status=running" -q 2>/dev/null | grep -q .; then
+    panel_state="${GREEN}ONLINE${NC}"
+  fi
+
+  local panel_domain=""
+  if [[ -f "${APP_DIR}/.env" ]]; then
+    panel_domain="$(grep -E '^DOMAIN_PANEL_DOMAIN=' "${APP_DIR}/.env" | cut -d= -f2- | tr -d '"'\''' || true)"
+  fi
+
+  echo -e "${BOLD}=== A2vpn Status ===${NC}"
+  echo -e "  a2vpn-panel        : ${panel_state}"
+  echo -e "  a2vpn-ssh          : $(svc_badge a2vpn-ssh.service)"
+  echo -e "  a2vpn-nginx-helper : $(svc_badge a2vpn-nginx-helper.service)"
+  echo -e "  nginx              : $(svc_badge nginx.service)"
+  if [[ -n "${panel_domain}" ]]; then
+    echo -e "  Dashboard URL      : https://${panel_domain}/dashboard/"
+  fi
+  echo -e "  Config dir         : ${APP_DIR}"
+  echo -e "  Data dir           : ${DATA_DIR}"
+}
+
+cmd_up() {
+  need_root up
+  info "Menjalankan semua layanan A2vpn..."
+  cleanup_temp_containers stopped
+  compose up -d
+  systemctl start a2vpn-ssh.service a2vpn-nginx-helper.service nginx.service 2>/dev/null || true
+  ok "Semua layanan A2vpn aktif."
+  cmd_status
+}
+
+cmd_down() {
+  need_root down
+  info "Menghentikan layanan A2vpn..."
+  compose down || true
+  systemctl stop a2vpn-ssh.service a2vpn-nginx-helper.service 2>/dev/null || true
+  ok "Layanan A2vpn dihentikan."
+}
+
+cmd_restart() {
+  need_root restart
+  local target="${1:-all}"
+  case "${target}" in
+    panel)
+      info "Restart a2vpn-panel..."
+      compose restart
+      ;;
+    ssh)
+      info "Restart a2vpn-ssh..."
+      systemctl restart a2vpn-ssh.service
+      ;;
+    helper)
+      info "Restart a2vpn-nginx-helper..."
+      systemctl restart a2vpn-nginx-helper.service
+      ;;
+    nginx)
+      info "Reload nginx..."
+      nginx -t && systemctl reload nginx.service
+      ;;
+    all)
+      info "Restart semua layanan A2vpn..."
+      compose restart
+      systemctl restart a2vpn-ssh.service a2vpn-nginx-helper.service
+      nginx -t && systemctl reload nginx.service
+      ;;
+    *)
+      err "Target tidak dikenal: ${target} (gunakan: all | panel | ssh | helper | nginx)"
+      exit 1
+      ;;
+  esac
+  ok "Restart selesai."
+}
+
+cmd_logs() {
+  local target="${1:-panel}"
+  case "${target}" in
+    panel)  docker logs -f --tail 100 a2vpn-panel ;;
+    ssh)    journalctl -u a2vpn-ssh.service -f -n 100 ;;
+    helper) journalctl -u a2vpn-nginx-helper.service -f -n 100 ;;
+    nginx)  tail -f -n 100 /var/log/nginx/error.log /var/log/nginx/access.log ;;
+    *)
+      err "Target log tidak dikenal: ${target} (gunakan: panel | ssh | helper | nginx)"
+      exit 1
+      ;;
+  esac
+}
+
+cmd_backup() {
+  need_root backup
+  mkdir -p "${DATA_DIR}/backups"
+  local ts out
+  ts="$(date -u +%Y%m%d-%H%M%S)"
+  out="${DATA_DIR}/backups/a2vpn-cli-backup-${ts}.tar.gz"
+  info "Membuat backup data ${DATA_DIR} -> ${out}..."
+  tar -czf "${out}" \
+    --exclude="backups" \
+    --exclude="*.bak*" \
+    -C "${DATA_DIR}" .
+  chmod 600 "${out}"
+  ok "Backup tersimpan: ${out} ($(du -h "${out}" | cut -f1))"
+}
+
+resolve_src_dir() {
+  local explicit="${1:-}"
+  if [[ -n "${explicit}" ]]; then
+    echo "${explicit}"
+    return 0
+  fi
+  if [[ -n "${A2VPN_SRC_DIR:-}" ]]; then
+    echo "${A2VPN_SRC_DIR}"
+    return 0
+  fi
+  if [[ -f "${APP_DIR}/.src-dir" ]]; then
+    head -n1 "${APP_DIR}/.src-dir" | tr -d '\r\n'
+    return 0
+  fi
+  if [[ -d "/opt/a2vpn-src" ]]; then
+    echo "/opt/a2vpn-src"
+    return 0
+  fi
+  return 1
+}
+
+UPDATE_LOG="/var/log/a2vpn-update.log"
+UPDATE_RESULT="${APP_DIR}/.update-result"
+UPDATE_LOCK="${APP_DIR}/.update.lock"
+UPDATE_UNIT="a2vpn-update.service"
+
+# Hapus sisa container sementara dari recreate yang terputus di tengah
+# (nama pola <12 hex>_a2vpn-panel). Container yang sedang berjalan sehat
+# hanya dihapus bila $1 = "running" (tepat sebelum recreate, supaya tidak
+# bentrok port dengan container panel yang baru).
+cleanup_temp_containers() {
+  local mode="${1:-stopped}" id name state
+  while read -r id name state; do
+    [[ -n "${id}" ]] || continue
+    if [[ "${name}" =~ ^[0-9a-f]{12}_a2vpn-panel$ ]]; then
+      if [[ "${state}" == "created" || "${state}" == "exited" ]]; then
+        info "Membersihkan sisa container sementara ${name} (${state})..."
+        docker rm -f "${id}" >/dev/null 2>&1 || true
+      elif [[ "${state}" == "running" && "${mode}" == "running" ]]; then
+        info "Menghentikan container sementara ${name} sebelum recreate..."
+        docker rm -f "${id}" >/dev/null 2>&1 || true
+      fi
+    fi
+  done < <(docker ps -a --format '{{.ID}} {{.Names}} {{.State}}' 2>/dev/null || true)
+}
+
+panel_running() {
+  docker ps --filter "name=^a2vpn-panel$" --filter "status=running" -q 2>/dev/null | grep -q .
+}
+
+panel_port() {
+  local port=""
+  if [[ -f "${APP_DIR}/.env" ]]; then
+    port="$(grep -E '^UVICORN_PORT=' "${APP_DIR}/.env" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"'\'' ' || true)"
+  fi
+  if [[ "${port}" =~ ^[0-9]+$ ]]; then
+    echo "${port}"
+  else
+    echo "8000"
+  fi
+}
+
+panel_healthy() {
+  local port
+  port="$(panel_port)"
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsS --max-time 5 "http://127.0.0.1:${port}/dashboard/" >/dev/null 2>&1
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -T 5 -O /dev/null "http://127.0.0.1:${port}/dashboard/"
+  else
+    (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null
+  fi
+}
+
+# Tunggu panel running + dashboard menjawab, maksimal $1 detik.
+wait_panel_healthy() {
+  local timeout="${1:-120}" waited=0
+  while [[ "${waited}" -lt "${timeout}" ]]; do
+    if panel_running && panel_healthy; then
+      return 0
+    fi
+    sleep 2
+    waited=$((waited + 2))
+  done
+  panel_running && panel_healthy
+}
+
+# Pasang file hanya bila isinya berubah. Return 0 bila diganti, 1 bila sama.
+install_if_changed() {
+  local src="$1" dest="$2"
+  if [[ -f "${dest}" ]] && cmp -s "${src}" "${dest}"; then
+    return 1
+  fi
+  install -d -m 0755 "$(dirname "${dest}")"
+  install -m 0755 "${src}" "${dest}.new"
+  mv -f "${dest}.new" "${dest}"
+  return 0
+}
+
+compose_image_ref() {
+  if [[ -f "${COMPOSE_FILE}" ]]; then
+    grep -E '^[[:space:]]*image:' "${COMPOSE_FILE}" 2>/dev/null | head -n1 \
+      | sed -E 's/^[[:space:]]*image:[[:space:]]*//' | tr -d '"'\'' ' || true
+  fi
+}
+
+set_compose_image() {
+  local image="$1" tmp
+  [[ -f "${COMPOSE_FILE}" ]] || return 0
+  tmp="$(mktemp)"
+  awk -v img="${image}" '
+    !done && /^[[:space:]]*image:/ {
+      match($0, /^[[:space:]]*image:[[:space:]]*/)
+      print substr($0, 1, RLENGTH) img
+      done = 1
+      next
+    }
+    { print }
+  ' "${COMPOSE_FILE}" > "${tmp}"
+  cat "${tmp}" > "${COMPOSE_FILE}"
+  rm -f "${tmp}"
+}
+
+# Inti update. Selalu dijalankan lepas dari terminal (lihat cmd_update),
+# jadi putus SSH tidak menghentikannya di tengah recreate.
+cmd_update_run() {
+  need_root update
+  local arch src_dir="" image="${A2VPN_IMAGE:-ghcr.io/elysya28/a2vpn-dashboard:latest}" build_local=0
+  arch="$(detect_arch)"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --image) image="${2:-}"; shift 2 ;;
+      --build-local) build_local=1; shift ;;
+      --) shift ;;
+      -*) err "Opsi update tidak dikenal: $1"; return 1 ;;
+      *) src_dir="$1"; build_local=1; shift ;;
+    esac
+  done
+  if [[ -z "${image}" ]]; then
+    err "Nama image kosong."
+    return 1
+  fi
+
+  # Satu update saja dalam satu waktu.
+  install -d -m 0755 "${APP_DIR}"
+  exec 9>"${UPDATE_LOCK}"
+  if command -v flock >/dev/null 2>&1 && ! flock -n 9; then
+    err "Update lain sedang berjalan. Lihat log: ${UPDATE_LOG}"
+    return 1
+  fi
+
+  cleanup_temp_containers stopped
+
+  info "Membuat backup otomatis sebelum update..."
+  cmd_backup || warn "Backup dilewati."
+
+  # --- Siapkan image dulu, panel lama tetap jalan selama tahap ini ---
+  if [[ "${build_local}" -eq 0 ]]; then
+    info "Menarik image panel siap pakai ${image}..."
+    if docker pull "${image}"; then
+      ok "Image ${image} berhasil di-pull."
+    else
+      warn "Pull ${image} gagal, mencoba build lokal..."
+      build_local=1
+    fi
+  fi
+
+  if [[ "${build_local}" -eq 1 ]]; then
+    src_dir="$(resolve_src_dir "${src_dir}" || true)"
+    if [[ -z "${src_dir}" || ! -d "${src_dir}" || ! -f "${src_dir}/Dockerfile" ]]; then
+      err "Folder source repo lokal tidak ditemukan (${src_dir:-kosong})."
+      err "Panel lama tidak diubah. Untuk update biasa cukup: sudo a2vpn update"
+      err "Untuk build lokal: sudo a2vpn update --build-local /path/ke/folder-repo"
+      return 1
+    fi
+    src_dir="$(cd "${src_dir}" && pwd)"
+    printf '%s\n' "${src_dir}" > "${APP_DIR}/.src-dir"
+    image="a2vpn-panel:latest"
+    info "Building ulang image ${image} dari ${src_dir}..."
+    if ! docker build -t "${image}" "${src_dir}"; then
+      err "Build image gagal. Panel lama tidak diubah."
+      return 1
+    fi
+    ok "Image ${image} selesai di-build."
+  fi
+
+  # --- Ambil binary/helper/CLI dari image, bandingkan, siapkan ---
+  local tmp_container tmp_dir
+  tmp_dir="$(mktemp -d)"
+  tmp_container="$(docker create "${image}")"
+  # cmd_update_run berjalan di subshell (lihat cmd_update), jadi trap EXIT
+  # di sini hanya membersihkan container/file sementara update ini.
+  # shellcheck disable=SC2064
+  trap "docker rm -f '${tmp_container}' >/dev/null 2>&1 || true; rm -rf '${tmp_dir}'" EXIT
+
+  local ssh_changed=0 helper_changed=0 cli_changed=0
+  if docker cp "${tmp_container}:/usr/local/bin/a2vpn-ssh" "${tmp_dir}/a2vpn-ssh" 2>/dev/null; then
+    if install_if_changed "${tmp_dir}/a2vpn-ssh" "${APP_DIR}/bin/a2vpn-ssh"; then
+      ssh_changed=1
+      ok "Binary a2vpn-ssh (${arch}) diperbarui dari image."
+    else
+      info "Binary a2vpn-ssh sudah sama, tidak perlu restart."
+    fi
+  else
+    warn "Binary a2vpn-ssh tidak ada di image, versi lama dipertahankan."
+  fi
+
+  if docker cp "${tmp_container}:/code/nginx-helper/a2vpn_nginx_helper.py" "${tmp_dir}/helper.py" 2>/dev/null; then
+    if install_if_changed "${tmp_dir}/helper.py" "${APP_DIR}/nginx-helper/a2vpn_nginx_helper.py"; then
+      helper_changed=1
+      ok "Helper Nginx diperbarui dari image."
+    else
+      info "Helper Nginx sudah sama, tidak perlu restart."
+    fi
+  else
+    warn "Helper Nginx tidak ada di image, versi lama dipertahankan."
+  fi
+
+  if docker cp "${tmp_container}:/code/scripts/a2vpn" "${tmp_dir}/a2vpn" 2>/dev/null; then
+    if install_if_changed "${tmp_dir}/a2vpn" /usr/local/bin/a2vpn; then
+      cli_changed=1
+      ok "CLI a2vpn diperbarui dari image."
+    else
+      info "CLI a2vpn sudah sama."
+    fi
+  else
+    warn "CLI a2vpn tidak ada di image, versi lama dipertahankan."
+  fi
+
+  # --- Perlu recreate panel atau tidak? ---
+  local old_image_ref new_image_id running_image_id
+  old_image_ref="$(compose_image_ref)"
+  new_image_id="$(docker image inspect --format '{{.Id}}' "${image}" 2>/dev/null || true)"
+  running_image_id="$(docker inspect --format '{{.Image}}' a2vpn-panel 2>/dev/null || true)"
+
+  local panel_ok=0
+  if panel_running && panel_healthy; then
+    panel_ok=1
+  fi
+
+  if [[ -n "${new_image_id}" && "${new_image_id}" == "${running_image_id}" && "${panel_ok}" -eq 1 ]]; then
+    set_compose_image "${image}"
+    info "Panel sudah memakai image terbaru dan sehat, tidak perlu recreate."
+  else
+    set_compose_image "${image}"
+    cleanup_temp_containers running
+    info "Menjalankan ulang a2vpn-panel dengan image baru (panel mati beberapa detik)..."
+    if ! compose up -d --force-recreate --remove-orphans; then
+      warn "Recreate gagal, mencoba menyalakan panel lagi..."
+      cleanup_temp_containers stopped
+      compose up -d || true
+    fi
+    if wait_panel_healthy 120; then
+      ok "Panel menyala dan dashboard menjawab."
+    else
+      warn "Panel belum sehat setelah recreate, mencoba pemulihan..."
+      cleanup_temp_containers stopped
+      compose up -d || true
+      if wait_panel_healthy 60; then
+        ok "Panel pulih dan dashboard menjawab."
+      elif [[ -n "${old_image_ref}" && "${old_image_ref}" != "${image}" ]]; then
+        warn "Mengembalikan panel ke image sebelumnya (${old_image_ref})..."
+        set_compose_image "${old_image_ref}"
+        cleanup_temp_containers running
+        compose up -d --force-recreate --remove-orphans || true
+        if wait_panel_healthy 120; then
+          err "Update gagal, tetapi panel sudah dikembalikan ke image sebelumnya dan sehat."
+          err "Lihat log panel: sudo a2vpn logs panel"
+          return 1
+        fi
+        err "Update gagal dan panel belum sehat. Cek: sudo a2vpn status ; sudo a2vpn logs panel"
+        return 1
+      else
+        err "Update selesai tetapi panel belum sehat. Cek: sudo a2vpn status ; sudo a2vpn logs panel"
+        return 1
+      fi
+    fi
+  fi
+
+  # --- Restart service pendamping hanya bila filenya berubah ---
+  if [[ "${ssh_changed}" -eq 1 ]]; then
+    info "Restart a2vpn-ssh..."
+    systemctl restart a2vpn-ssh.service || warn "Restart a2vpn-ssh gagal, cek: systemctl status a2vpn-ssh"
+  fi
+  if [[ "${helper_changed}" -eq 1 ]]; then
+    info "Restart a2vpn-nginx-helper..."
+    systemctl restart a2vpn-nginx-helper.service || warn "Restart a2vpn-nginx-helper gagal, cek: systemctl status a2vpn-nginx-helper"
+  fi
+  if [[ "${cli_changed}" -eq 1 ]]; then
+    info "CLI a2vpn versi baru berlaku pada perintah berikutnya."
+  fi
+
+  ok "Update A2vpn selesai!"
+  cmd_status
+  return 0
+}
+
+# Pembungkus update: jalankan inti update lepas dari terminal supaya putus
+# SSH / tutup terminal tidak membunuhnya di tengah jalan. Kemajuan tetap
+# ditampilkan lewat log; hasil akhir ditulis ke ${UPDATE_RESULT}.
+cmd_update() {
+  need_root update
+
+  if [[ "${A2VPN_UPDATE_DETACHED:-0}" == "1" ]]; then
+    local rc=0
+    ( cmd_update_run "$@" ) || rc=$?
+    printf '%s\n' "${rc}" > "${UPDATE_RESULT}" 2>/dev/null || true
+    return "${rc}"
+  fi
+
+  install -d -m 0755 "${APP_DIR}" "$(dirname "${UPDATE_LOG}")"
+
+  # Update lain masih berjalan? Tampilkan lognya saja, jangan mulai baru.
+  if systemctl is-active --quiet "${UPDATE_UNIT}" 2>/dev/null; then
+    warn "Update sedang berjalan di latar belakang. Menampilkan lognya..."
+    warn "Log lengkap: ${UPDATE_LOG}"
+    tail -n +1 -F "${UPDATE_LOG}" &
+    local tail_pid=$!
+    while systemctl is-active --quiet "${UPDATE_UNIT}" 2>/dev/null; do
+      sleep 2
+    done
+    sleep 1
+    kill "${tail_pid}" 2>/dev/null || true
+    wait "${tail_pid}" 2>/dev/null || true
+    local running_rc=1
+    [[ -f "${UPDATE_RESULT}" ]] && running_rc="$(cat "${UPDATE_RESULT}")"
+    return "${running_rc}"
+  fi
+
+  rm -f "${UPDATE_RESULT}"
+  : > "${UPDATE_LOG}"
+  local self
+  self="$(readlink -f "$0" 2>/dev/null || echo "$0")"
+
+  info "Memulai update di latar belakang (aman bila SSH putus)..."
+  info "Log update: ${UPDATE_LOG}"
+
+  local launched=0 use_systemd=0
+  if command -v systemd-run >/dev/null 2>&1; then
+    local -a run_args=(
+      --unit="${UPDATE_UNIT%.service}"
+      --description="A2vpn update"
+      --setenv=A2VPN_UPDATE_DETACHED=1
+    )
+    [[ -n "${A2VPN_IMAGE:-}" ]] && run_args+=(--setenv="A2VPN_IMAGE=${A2VPN_IMAGE}")
+    [[ -n "${A2VPN_SRC_DIR:-}" ]] && run_args+=(--setenv="A2VPN_SRC_DIR=${A2VPN_SRC_DIR}")
+    if systemd-run "${run_args[@]}" /bin/bash -c \
+        'exec >>"$1" 2>&1; shift; exec "$@"' _ "${UPDATE_LOG}" "${self}" update "$@" \
+        >/dev/null 2>&1; then
+      launched=1
+      use_systemd=1
+    fi
+  fi
+  if [[ "${launched}" -eq 0 ]]; then
+    A2VPN_UPDATE_DETACHED=1 nohup setsid "${self}" update "$@" >>"${UPDATE_LOG}" 2>&1 < /dev/null &
+    launched=1
+  fi
+
+  tail -n +1 -F "${UPDATE_LOG}" &
+  local tail_pid=$!
+  # Ctrl+C / SSH putus hanya menghentikan tampilan log, update tetap jalan.
+  trap 'echo; warn "Tampilan log dihentikan, update tetap berjalan di latar belakang. Log: '"${UPDATE_LOG}"'"; kill '"${tail_pid}"' 2>/dev/null || true; exit 130' INT TERM HUP
+
+  local waited=0
+  while [[ ! -f "${UPDATE_RESULT}" ]]; do
+    if [[ "${use_systemd}" -eq 1 ]] && ! systemctl is-active --quiet "${UPDATE_UNIT}" 2>/dev/null && [[ "${waited}" -gt 10 ]]; then
+      # Unit sudah tidak aktif tetapi hasil belum tertulis: beri waktu sebentar.
+      sleep 2
+      [[ -f "${UPDATE_RESULT}" ]] || break
+    fi
+    sleep 2
+    waited=$((waited + 2))
+    if [[ "${waited}" -gt 3600 ]]; then
+      break
+    fi
+  done
+  sleep 1
+  trap - INT TERM HUP
+  kill "${tail_pid}" 2>/dev/null || true
+  wait "${tail_pid}" 2>/dev/null || true
+
+  if [[ -f "${UPDATE_RESULT}" ]]; then
+    local rc
+    rc="$(cat "${UPDATE_RESULT}")"
+    if [[ "${rc}" != "0" ]]; then
+      err "Update gagal (kode ${rc}). Log lengkap: ${UPDATE_LOG}"
+    fi
+    return "${rc}"
+  fi
+  if [[ "${use_systemd}" -eq 1 ]] && ! systemctl is-active --quiet "${UPDATE_UNIT}" 2>/dev/null && [[ "${waited}" -le 3600 ]]; then
+    err "Update berhenti tanpa hasil. Log lengkap: ${UPDATE_LOG}"
+    return 1
+  fi
+  warn "Update masih berjalan di latar belakang. Pantau dengan: tail -f ${UPDATE_LOG}"
+  return 0
+}
+
+cmd_cli() {
+  need_root cli
+  if ! docker ps --filter "name=^a2vpn-panel$" --filter "status=running" -q | grep -q .; then
+    err "Container a2vpn-panel sedang tidak berjalan. Jalankan: a2vpn up"
+    exit 1
+  fi
+  docker exec -it a2vpn-panel a2vpn-cli "$@"
+}
+
+cmd_uninstall() {
+  need_root uninstall
+  echo -e "${RED}${BOLD}PERINGATAN:${NC} Ini akan menghentikan dan menghapus layanan A2vpn dari VPS."
+  read -r -p "Lanjutkan uninstall A2vpn? [y/N]: " ans
+  if [[ ! "${ans}" =~ ^[Yy]$ ]]; then
+    info "Uninstall dibatalkan."
+    exit 0
+  fi
+
+  if [[ -f "${COMPOSE_FILE}" ]]; then
+    compose down --rmi local 2>/dev/null || compose down 2>/dev/null || true
+  fi
+  docker rm -f a2vpn-panel 2>/dev/null || true
+
+  for svc in a2vpn-ssh.service a2vpn-nginx-helper.service; do
+    systemctl disable --now "${svc}" 2>/dev/null || true
+    rm -f "/etc/systemd/system/${svc}"
+  done
+  systemctl daemon-reload
+
+  rm -f /etc/nginx/sites-enabled/a2vpn-managed.conf /etc/nginx/sites-available/a2vpn-managed.conf
+  rm -f /etc/sysctl.d/99-a2vpn-tuning.conf /etc/systemd/journald.conf.d/a2vpn.conf
+  rm -f /etc/systemd/system/nginx.service.d/a2vpn-limits.conf /etc/systemd/system/a2vpn-ssh.service.d/limits.conf
+  sysctl --system >/dev/null 2>&1 || true
+  nginx -t 2>/dev/null && systemctl reload nginx.service 2>/dev/null || true
+
+  rm -rf "${APP_DIR}"
+  rm -f /usr/local/bin/a2vpn /usr/local/bin/a2vpn-ssh
+
+  read -r -p "Hapus juga semua data & database di ${DATA_DIR}? [y/N]: " del_data
+  if [[ "${del_data}" =~ ^[Yy]$ ]]; then
+    rm -rf "${DATA_DIR}"
+    ok "Data ${DATA_DIR} ikut dihapus."
+  else
+    warn "Data tetap disimpan aman di ${DATA_DIR}."
+  fi
+
+  ok "A2vpn berhasil di-uninstall."
+}
+
+cmd_tune() {
+  need_root tune
+  info "Menerapkan optimasi ringan & aman pada kernel VPS (BBR, MTU probing, swappiness)..."
+
+  modprobe tcp_bbr 2>/dev/null || true
+
+  local sysctl_file="/etc/sysctl.d/99-a2vpn-tuning.conf"
+  local tmp_sysctl
+  tmp_sysctl="$(mktemp)"
+  cat > "${tmp_sysctl}" <<'EOF'
+# A2vpn low-latency VPN tuning (BBR/fq + buffer socket + antrean koneksi)
+EOF
+
+  local applied=0 skipped=0
+  local kv key val proc_path
+  local -a sysctl_params=(
+    "net.core.default_qdisc=fq"
+    "net.ipv4.tcp_congestion_control=bbr"
+    "net.ipv4.tcp_mtu_probing=1"
+    "net.ipv4.tcp_slow_start_after_idle=0"
+    "vm.swappiness=10"
+    "net.core.rmem_max=16777216"
+    "net.core.wmem_max=16777216"
+    "net.ipv4.tcp_rmem=4096 131072 16777216"
+    "net.ipv4.tcp_wmem=4096 16384 16777216"
+    "net.core.netdev_max_backlog=5000"
+    "net.ipv4.tcp_max_syn_backlog=4096"
+    "net.ipv4.tcp_fastopen=3"
+  )
+
+  for kv in "${sysctl_params[@]}"; do
+    key="${kv%%=*}"
+    val="${kv#*=}"
+    proc_path="/proc/sys/${key//./\/}"
+    if [[ -w "${proc_path}" ]] && sysctl -w "${key}=${val}" >/dev/null 2>&1; then
+      printf '%s = %s\n' "${key}" "${val}" >> "${tmp_sysctl}"
+      applied=$((applied + 1))
+    else
+      skipped=$((skipped + 1))
+    fi
+  done
+
+  install -d -m 0755 /etc/sysctl.d
+  mv "${tmp_sysctl}" "${sysctl_file}"
+  chmod 0644 "${sysctl_file}"
+
+  # Cap systemd journald disk usage on small VPS disks (takes effect on next rotation/restart without dropping active services)
+  install -d -m 0755 /etc/systemd/journald.conf.d
+  printf '[Journal]\nSystemMaxUse=100M\n' > /etc/systemd/journald.conf.d/a2vpn.conf
+
+  # Clean up any legacy aggressive drop-ins if present from an earlier version
+  rm -f /etc/systemd/system/nginx.service.d/a2vpn-limits.conf /etc/systemd/system/a2vpn-ssh.service.d/limits.conf
+
+  local active_cc
+  active_cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"
+  ok "Tuning aman selesai (diterapkan: ${applied}, dilewati kernel: ${skipped}, TCP CC: ${active_cc})."
+}
+
+usage() {
+  cat <<EOF
+${BOLD}A2vpn Management CLI${NC}
+
+Penggunaan:
+  a2vpn status                   Cek status semua layanan A2vpn
+  a2vpn up                       Jalankan semua layanan A2vpn
+  a2vpn down                     Hentikan semua layanan A2vpn
+  a2vpn restart [target]         Restart layanan (all|panel|ssh|helper|nginx)
+  a2vpn logs [target]            Lihat log live (panel|ssh|helper|nginx)
+  a2vpn tune                     Terapkan optimasi BBR, sysctl, ulimit & journald VPS
+  a2vpn backup                   Buat backup arsip data /var/lib/a2vpn
+  a2vpn update                   Update otomatis: pull image terbaru, perbarui panel, SSH & CLI
+                                 (aman bila SSH putus, panel dipastikan menyala lagi)
+  a2vpn update --build-local [src_dir]
+                                 Update cara lama: build image dari source lokal
+  a2vpn update --image <ref>     Update ke image/tag tertentu
+  a2vpn cli <args...>            Jalankan a2vpn-cli di dalam container panel
+  a2vpn uninstall                Hapus instalasi A2vpn dari VPS
+
+Contoh:
+  a2vpn cli admin create --sudo
+  a2vpn logs ssh
+  a2vpn restart panel
+EOF
+}
+
+case "${1:-}" in
+  status)    cmd_status ;;
+  up)        cmd_up ;;
+  down)      cmd_down ;;
+  restart)   shift; cmd_restart "$@" ;;
+  logs)      shift; cmd_logs "$@" ;;
+  tune)      cmd_tune ;;
+  backup)    cmd_backup ;;
+  update)    shift; cmd_update "$@" ;;
+  cli)       shift; cmd_cli "$@" ;;
+  uninstall) cmd_uninstall ;;
+  -h|--help|help|"") usage ;;
+  *)
+    err "Perintah tidak dikenal: $1"
+    usage
+    exit 1
+    ;;
+esac
